@@ -1,0 +1,12 @@
+{
+  "name": "jeopardy-builder-skill",
+  "description": "Jeopardy-style trivia game builder skill for Claude Code",
+  "owner": { "name": "lubnalabs" },
+  "plugins": [
+    {
+      "name": "jeopardy-builder",
+      "source": "./",
+      "description": "Build and host custom Jeopardy games with teams, timer music, bonus rounds and media clues"
+    }
+  ]
+}

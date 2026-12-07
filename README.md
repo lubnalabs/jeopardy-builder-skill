@@ -4,20 +4,24 @@ Desi Jeopardy for events: add fun categories, songs, dance and GK questions, wit
 
 A Claude Code skill that builds and hosts a custom Jeopardy-style trivia game: team scoring, answer timer with music, daily doubles, final round, random sing/dance bonus rounds, themes, and image/audio/video/YouTube clues.
 
+![Jeopardy board](docs/board.png)
+
 ## Install
 
-```bash
-git clone https://github.com/lubnalabs/jeopardy-builder-skill.git
-cp -r jeopardy-builder-skill/jeopardy-builder ~/.claude/skills/
+In Claude Code:
+
+```
+/plugin marketplace add lubnalabs/jeopardy-builder-skill
+/plugin install jeopardy-builder@jeopardy-builder-skill
 ```
 
-On Windows, copy the `jeopardy-builder` folder into `%USERPROFILE%\.claude\skills\`.
+**Manual install:** clone this repo and copy `skills/jeopardy-builder` into `~/.claude/skills/` (on Windows: `%USERPROFILE%\.claude\skills\`).
 
 ## Use
 
 In Claude Code, ask: "Make me a Jeopardy game about <topic> for 4 teams." Claude writes the game JSON and launches the app locally at http://localhost:8000 (requires Python 3).
 
-The app is a single HTML file (`jeopardy-builder/assets/jeopardy-builder-bonus.html`) and can also be used on its own.
+The app is a single HTML file (`skills/jeopardy-builder/assets/jeopardy-builder-bonus.html`) and can also be used on its own.
 
 ## License
 
