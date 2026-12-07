@@ -1,6 +1,6 @@
 {
   "name": "jeopardy-builder",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Build and host custom Jeopardy games with teams, timer music, bonus rounds and media clues",
   "license": "MIT"
 }

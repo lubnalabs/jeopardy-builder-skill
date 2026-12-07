@@ -631,7 +631,13 @@ function openFinal(){
 $('modalBody').addEventListener('click', e => {
   if (e.target.closest('#lbClose')) { $('modal').classList.add('hidden'); $('modalBody').innerHTML = ''; return; }
   if (e.target.closest('#bonusGo')) { openBonusDraw(ui.bonusType); return; }
-  if (e.target.closest('#timerBtn')) { startTimer(ui.timerSec); return; }
+  if (e.target.closest('#timerBtn')) {
+    if (tTimer) {                       // running: the button is "Stop timer"
+      stopTimer();
+      $('timerBtn').textContent = '↻ Restart timer';
+    } else startTimer(ui.timerSec);
+    return;
+  }
   const rv = e.target.closest('#revealBtn');
   if (rv) {
     stopTimer();
@@ -665,13 +671,12 @@ function startTimer(sec){
   const song = String(game.timerMusic || '').trim();
   if (song) { timerAudio = new Audio(song); timerAudio.loop = true; timerAudio.play().catch(() => {}); }
   paint();
-  $('timerRow').classList.add('hidden');
+  $('timerBtn').textContent = '⏹ Stop timer';   // stays visible while running
   tTimer = setInterval(() => {
     tLeft--;
     if (tLeft <= 0) {
       tLeft = 0; stopTimer();
-      $('timerRow').classList.remove('hidden');
-      $('timerBtn').textContent = 'Restart timer';
+      $('timerBtn').textContent = '↻ Restart timer';
     }
     paint();
   }, 1000);
