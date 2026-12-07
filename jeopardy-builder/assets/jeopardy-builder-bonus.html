@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeopardy Game Builder (with bonus rounds)</title>
+<style>
+:root{--bg:#0b1020;--panel:#151d36;--accent:#f5c542;--text:#eef2ff;--muted:#9aa6c7;--board:#1d3fbf;--dark:#0a1a4d;--line:#2c3a66}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text)}
+header{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line);text-align:center}
+h1{margin:0;font-size:20px}
+h3{margin:0 0 10px}
+main{max-width:1100px;margin:0 auto;padding:20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.btn{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit;display:inline-block}
+.btn.primary,[data-tab].on{background:var(--accent);color:#111;border-color:var(--accent);font-weight:600}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,textarea,select{width:100%;padding:8px;border-radius:6px;border:1px solid var(--line);background:#0e1530;color:var(--text);font:inherit}
+input[type=checkbox]{width:auto}
+textarea{min-height:60px;resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:700px){.grid2{grid-template-columns:1fr}}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.small{font-size:12px;color:var(--muted)}
+.cat{border:1px dashed var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.clue{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.hidden{display:none!important}
+.board{display:grid;gap:6px;grid-template-columns:repeat(var(--cols,5),1fr)}
+.cell{background:var(--board);color:var(--accent);font-weight:700;font-size:clamp(16px,3vw,28px);text-align:center;padding:18px 6px;border-radius:6px;cursor:pointer;border:none;min-height:60px;font-family:inherit}
+.cell:disabled{background:var(--dark);cursor:default}
+.catname{background:var(--dark);color:#fff;text-align:center;font-weight:700;padding:10px 4px;border-radius:6px;text-transform:uppercase;font-size:clamp(11px,2vw,16px)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
+.modal-box{background:var(--board);border:3px solid #000;border-radius:14px;max-width:820px;width:100%;padding:28px;text-align:center;max-height:90vh;overflow:auto}
+.modal-box .q{font-size:clamp(20px,4vw,36px);font-weight:600;margin:12px 0}
+.modal-box .a{color:var(--accent);font-size:clamp(18px,3vw,28px);margin:14px 0}
+.media{margin:12px auto;text-align:center}
+.media img,.media video{max-width:100%;max-height:340px;border-radius:8px}
+.media audio{width:100%}
+.timer{font-size:36px;font-variant-numeric:tabular-nums;color:var(--accent);margin:10px 0}
+.scores{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.team{background:#0e1530;border-radius:8px;padding:8px 12px;min-width:120px}
+.team b{display:block;font-size:20px;color:var(--accent)}
+.team{transition:transform .2s,box-shadow .2s}
+.team.on{outline:3px solid var(--accent);transform:scale(1.06);box-shadow:0 0 18px var(--accent)}
+.turnbar{width:100%;display:flex;gap:10px;justify-content:center;align-items:center;margin-top:6px}
+textarea.mono{font-family:ui-monospace,monospace;min-height:160px;font-size:12px}
+.num{width:120px}
+#playView{text-align:center}
+#playView > .row{justify-content:center}
+.lbtitle{font-size:32px;margin:0 0 12px}
+.lb{max-width:460px;margin:0 auto}
+.lbrow{display:flex;justify-content:space-between;align-items:center;background:#0e1530;border-radius:8px;padding:10px 16px;margin:8px 0;font-size:20px}
+.lbrow b{color:var(--accent)}
+.warnbanner{font-size:clamp(28px,6vw,56px);font-weight:900;color:#fff;background:#c81e1e;border-radius:10px;padding:10px;animation:flash .6s infinite alternate}
+@keyframes flash{from{background:#c81e1e;box-shadow:0 0 10px #c81e1e}to{background:#f59e0b;box-shadow:0 0 30px #f59e0b}}
+.lyrics{white-space:pre-wrap;font-size:clamp(20px,3.5vw,34px);line-height:1.4;margin:14px 0;font-weight:600}
+.bonusbox{border:1px dashed var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Jeopardy Game Builder</h1><div class="small">Build a board, test it here, then copy or save the JSON.</div></div>
+  <div class="row">
+    <button class="btn" data-tab="builder">Builder</button>
+    <button class="btn" data-tab="play">Play</button>
+  </div>
+</header>
+
+<main>
+<div id="builderView">
+  <div class="panel">
+    <div class="grid2">
+      <div><label>Game code (letters and numbers)</label><input data-k="code" id="f_code"></div>
+      <div><label>Theme</label><select data-k="theme" id="f_theme"></select></div>
+      <div><label>Title</label><input data-k="title" id="f_title"></div>
+      <div><label>Subtitle (optional)</label><input data-k="subtitle" id="f_subtitle"></div>
+      <div><label>Point values (comma-separated, one per row)</label><input data-k="pointsText" id="f_points"></div>
+      <div><label>Answer timer in seconds (0 = no timer)</label><input type="number" min="0" data-k="timer" id="f_timer"></div>
+      <div><label>Timer music (optional): file name in this folder, e.g. jeopardy.mp3, or an https link to an mp3</label><input data-k="timerMusic" id="f_timerMusic" placeholder="jeopardy.mp3"></div>
+      <div><label>Teams, 2 to 6, comma-separated (optional)</label><input data-k="teamsText" id="f_teams" placeholder="Red, Blue, Green"></div>
+      <div><label class="row"><input type="checkbox" data-k="deduct" id="f_deduct"> Deduct points on wrong answers</label></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <h3>Categories</h3>
+      <div class="row">
+        <button class="btn" data-act="addcat">+ Add category</button>
+        <button class="btn" data-act="remcat">− Remove last category</button>
+      </div>
+    </div>
+    <div id="cats"></div>
+  </div>
+
+  <div class="panel">
+    <h3>Random bonus rounds (optional)</h3>
+    <p class="small" style="margin-top:0">Each enabled round interrupts the game at a random moment (after a few clues have been played). The warning music/video plays first, then the game spins and picks a random team to perform. The audience decides the points.</p>
+    <div id="bonusBox"></div>
+  </div>
+
+  <div class="panel">
+    <h3>Final round (optional)</h3>
+    <div class="grid2" id="finalBox"></div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <button class="btn" data-act="new">New</button>
+      <label class="btn" style="margin:0">Open JSON file<input type="file" accept=".json,application/json" id="openFile" style="display:none"></label>
+      <button class="btn" data-act="showjson">Show JSON</button>
+      <button class="btn" data-act="copy">Copy JSON</button>
+      <button class="btn" data-act="preview">🔍 Preview (test mode)</button>
+      <button class="btn primary" data-act="test">▶ Play game</button>
+    </div>
+    <div id="jsonBox" class="hidden" style="margin-top:12px"><textarea id="jsonOut" class="mono" readonly></textarea></div>
+    <label>Paste game JSON to load it</label>
+    <textarea id="pasteBox" class="mono" style="min-height:80px"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn" data-act="paste">Load pasted game</button></div>
+    <p id="msg" class="small" style="margin-bottom:0"></p>
+    <p class="small">Drafts save automatically in this browser. Uploaded files last only for this session; hosted URLs are kept in the JSON.</p>
+  </div>
+</div>
+
+<div id="playView" class="hidden">
+  <div class="row" style="justify-content:space-between;margin-bottom:12px">
+    <div><b id="pTitle"></b> <span class="small" id="pSub"></span> <span id="pPreview" class="hidden" style="background:#f59e0b;color:#000;font-weight:700;font-size:12px;padding:2px 8px;border-radius:10px">PREVIEW MODE</span></div>
+    <div class="row">
+      <button class="btn hidden" id="testSing" data-act="testbonus" data-kind="sing">🎤 Test sing now</button>
+      <button class="btn hidden" id="testDance" data-act="testbonus" data-kind="dance">💃 Test dance now</button>
+      <button class="btn hidden" id="finalBtn" data-act="final">Final round</button>
+      <button class="btn" data-act="leaderboard">Leaderboard</button>
+      <button class="btn" data-act="reset">Reset board</button>
+      <button class="btn" data-act="tobuilder">← Back to builder</button>
+    </div>
+  </div>
+  <div class="scores" id="scores"></div>
+  <div class="board" id="board" style="margin-top:14px"></div>
+  <p class="small">Click a cell to open its clue. The timer never moves to another team on its own: reveal the answer, then give the points to a team or to no one.</p>
+</div>
+</main>
+
+<div id="modal" class="modal hidden"><div class="modal-box" id="modalBody"></div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const THEMES = {
+  classic:{emoji:'🎯',label:'Classic blue',bg:'#0b1020',board:'#1d3fbf',dark:'#0a1a4d',accent:'#f5c542',panel:'#151d36'},
+  thanksgiving:{emoji:'🦃',label:'Thanksgiving (harvest brown & gold)',bg:'#2a170c',board:'#8a4b1f',dark:'#4a2510',accent:'#f6d08a',panel:'#3a2214'},
+  halloween:{emoji:'🎃',label:'Halloween (midnight & orange)',bg:'#0d0716',board:'#3b1f5c',dark:'#1a0f2e',accent:'#ff8a1f',panel:'#1f1233'},
+  diwali:{emoji:'🪔',label:'Diwali (purple & marigold)',bg:'#140a22',board:'#6b21a8',dark:'#3b0764',accent:'#f5b301',panel:'#211236'},
+  holiday:{emoji:'🎄',label:'Holiday (red & green)',bg:'#0f1f17',board:'#991b1b',dark:'#14532d',accent:'#fde68a',panel:'#17301f'},
+  gameday:{emoji:'🏈',label:'Game day (green & yellow)',bg:'#0a1f12',board:'#166534',dark:'#052e16',accent:'#facc15',panel:'#112a1a'},
+  party:{emoji:'🎉',label:'Party (violet & cyan)',bg:'#120a2a',board:'#6d28d9',dark:'#3b0f7a',accent:'#22d3ee',panel:'#1c1140'}
+};
+function applyTheme(){
+  const t = THEMES[game.theme] || THEMES.classic, s = document.body.style;
+  s.setProperty('--bg', t.bg); s.setProperty('--board', t.board); s.setProperty('--dark', t.dark);
+  s.setProperty('--accent', t.accent); s.setProperty('--panel', t.panel);
+}
+const STORE = 'jeopardy-builder-bonus-draft-v1';
+const DEFAULT_POINTS = [200,400,600,800,1000];
+const DEFAULT_TIMER = 60;
+
+/* "45", "1.5" or "1:30" -> seconds. Empty or unreadable -> '' (no limit). */
+function parseTime(v){
+  v = String(v ?? '').trim();
+  if (!v) return '';
+  const parts = v.split(':').map(Number);
+  if (parts.length > 3 || parts.some(n => !isFinite(n) || n < 0)) return '';
+  return parts.reduce((acc, n) => acc * 60 + n, 0);
+}
+function blankClue(){ return {q:'',a:'',qMedia:'',qType:'',qStart:'',qEnd:'',aMedia:'',aType:'',aStart:'',aEnd:'',dd:false}; }
+function blankBonus(k){
+  const sing = k === 'sing';
+  return {on:false, title: sing ? '🎤 Team sing-along!' : '💃 Team dance-off!',
+    warn: sing ? 'Get ready! A team sing-along is coming up!' : 'Get ready! A team dance-off is coming up!',
+    wMedia:'',wStart:'',wEnd:'', mMedia:'',mStart:'',mEnd:'', text:'', low:200, high:300, teams:{}};
+}
+function blank(){
+  return {code:'',title:'',subtitle:'',theme:'classic',pointsText:DEFAULT_POINTS.join(', '),points:[...DEFAULT_POINTS],
+    timer:DEFAULT_TIMER,timerMusic:'',teamsText:'',teams:[],deduct:false,categories:[{name:'',clues:[]}],
+    final:{category:'',time:30,clue:'',answer:''},
+    bonus:{sing:blankBonus('sing'),dance:blankBonus('dance')}};
+}
+function normalize(o){
+  const g = {...blank(), ...o};
+  g.points = Array.isArray(o.points) && o.points.length ? o.points.map(Number) : [...DEFAULT_POINTS];
+  g.teams = Array.isArray(o.teams) ? o.teams.map(String) : [];
+  g.categories = Array.isArray(o.categories) && o.categories.length ? o.categories : [{name:'',clues:[]}];
+  g.categories.forEach(c => (c.clues || []).forEach(cl => {
+    // uploaded-file links die with the page, so drop them on load
+    ['q','a'].forEach(p => { if (String(cl[p+'Media'] || '').startsWith('blob:')) { cl[p+'Media'] = ''; cl[p+'Type'] = ''; } });
+  }));
+  g.final = {...blank().final, ...(o.final || {})};
+  g.bonus = {sing:{...blankBonus('sing'), ...((o.bonus||{}).sing||{})}, dance:{...blankBonus('dance'), ...((o.bonus||{}).dance||{})}};
+  g.pointsText = g.points.join(', ');
+  g.teamsText = g.teams.join(', ');
+  return g;
+}
+let game = blank();
+let ui = {used:new Set(), scores:[], current:null};
+let tTimer = null, tLeft = 0, timerAudio = null;
+
+function exportGame(){
+  return {code:game.code.trim(), title:game.title, subtitle:game.subtitle, theme:game.theme, points:game.points,
+    timer:game.timer, timerMusic:game.timerMusic || '', teams:game.teams, deduct:game.deduct, categories:game.categories, final:game.final, bonus:game.bonus};
+}
+function saveDraft(){ try { localStorage.setItem(STORE, JSON.stringify(exportGame())); } catch(e){} }
+function setMsg(m){ $('msg').textContent = m; }
+function parsePoints(t){ const p = t.split(',').map(x => parseInt(x,10)).filter(n => n > 0); return p.length ? p : [...DEFAULT_POINTS]; }
+function shape(){
+  const n = game.points.length;
+  game.categories.forEach(c => {
+    c.name = c.name || '';
+    c.clues = Array.isArray(c.clues) ? c.clues : [];
+    while (c.clues.length < n) c.clues.push(blankClue());
+    c.clues.length = n;
+    c.clues.forEach(cl => Object.assign(cl, {...blankClue(), ...cl}));
+  });
+}
+
+/* ---------- Media helpers ---------- */
+function kindOf(url, type){
+  if (type) {
+    if (type.startsWith('image/')) return 'image';
+    if (type.startsWith('video/')) return 'video';
+    if (type.startsWith('audio/')) return 'audio';
+  }
+  const ext = (url.split('?')[0].split('.').pop() || '').toLowerCase();
+  if (['jpg','jpeg','png','gif','webp','svg'].includes(ext)) return 'image';
+  if (['mp4','webm','mov','m4v'].includes(ext)) return 'video';
+  if (['mp3','m4a','wav','ogg','aac'].includes(ext)) return 'audio';
+  return '';
+}
+function youtubeId(u){
+  const m = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/);
+  return m ? m[1] : '';
+}
+/* Media always plays inside the question. Nothing opens a new tab. */
+function mediaHTML(cl, p, auto){
+  const url = (cl[p+'Media'] || '').trim();
+  if (!url) return '';
+  const s = Math.round(Number(cl[p+'Start']) || 0);
+  const e = (cl[p+'End'] === '' || cl[p+'End'] == null) ? '' : Number(cl[p+'End']);
+  const yt = youtubeId(url), ap = auto ? ' autoplay' : '';
+  if (yt) {
+    const endPart = e === '' ? '' : '&end=' + Math.round(e);
+    return `<div class="media"><iframe referrerpolicy="strict-origin-when-cross-origin" style="width:100%;max-width:560px;aspect-ratio:16/9;height:auto;border:0;border-radius:8px" src="https://www.youtube.com/embed/${yt}?start=${s}${endPart}${auto ? '&autoplay=1' : ''}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`;
+  }
+  const k = kindOf(url, cl[p+'Type']);
+  const clip = `data-start="${s}" data-end="${e}"`;
+  if (k === 'image') return `<div class="media"><img src="${esc(url)}" alt=""></div>`;
+  if (k === 'audio') return `<div class="media"><audio controls${ap} preload="metadata" src="${esc(url)}" ${clip}></audio></div>`;
+  if (k === 'video') return `<div class="media"><video controls${ap} playsinline preload="metadata" src="${esc(url)}" ${clip}></video></div>`;
+  // Unknown file type (no extension): try video first, then image, then audio.
+  return `<div class="media" data-unknown="1"><video controls${ap} playsinline preload="metadata" src="${esc(url)}" ${clip}></video></div>`;
+}
+function fallbackMedia(box, src){
+  box.innerHTML = `<img src="${src}" alt="" style="max-width:100%;max-height:340px;border-radius:8px">`;
+  box.querySelector('img').addEventListener('error', () => {
+    box.innerHTML = `<audio controls preload="metadata" src="${src}"></audio>`;
+    box.querySelector('audio').addEventListener('error', () => {
+      box.innerHTML = '<p class="small">This link could not be played.</p>';
+    });
+  });
+}
+function wireClips(){
+  document.querySelectorAll('#modalBody [data-unknown] video').forEach(v => {
+    v.addEventListener('error', () => fallbackMedia(v.parentElement, v.getAttribute('src')));
+  });
+  document.querySelectorAll('#modalBody video[data-start], #modalBody audio[data-start]').forEach(el => {
+    const s = +el.dataset.start;
+    const e = el.dataset.end === '' ? null : +el.dataset.end;
+    el.addEventListener('loadedmetadata', () => { el.currentTime = s; });
+    if (e !== null) el.addEventListener('timeupdate', () => {
+      if (el.currentTime >= e) { el.pause(); el.currentTime = s; }   // next play starts at the clip start
+    });
+  });
+}
+
+/* ---------- Builder ---------- */
+function mediaBlock(ci, ri, cl, p){
+  const side = p === 'q' ? 'Question' : 'Answer';
+  return `<div>
+    <label>${side} media (optional)</label>
+    <input data-c="${ci}" data-r="${ri}" data-f="${p}Media" value="${esc(cl[p+'Media'])}" placeholder="https://… image, video or audio">
+    <div class="row" style="margin-top:6px">
+      <label class="btn" style="margin:0">Upload file<input type="file" accept="image/*,video/*,audio/*" data-up="${p}" data-c="${ci}" data-r="${ri}" style="display:none"></label>
+      <span class="small">Start at</span><input class="num" type="number" min="0" step="0.1" data-c="${ci}" data-r="${ri}" data-f="${p}Start" value="${esc(cl[p+'Start'])}"><span class="small">s</span>
+      <span class="small">End at</span><input class="num" type="number" min="0" step="0.1" data-c="${ci}" data-r="${ri}" data-f="${p}End" value="${esc(cl[p+'End'])}"><span class="small">s (blank = play to end)</span>
+    </div>
+  </div>`;
+}
+function clueHTML(ci, ri, cl){
+  return `<div class="clue"><div class="small">$${game.points[ri]}</div><div class="grid2">
+    <div><label>Question</label><textarea data-c="${ci}" data-r="${ri}" data-f="q">${esc(cl.q)}</textarea></div>
+    <div><label>Answer</label><textarea data-c="${ci}" data-r="${ri}" data-f="a">${esc(cl.a)}</textarea></div>
+    ${mediaBlock(ci, ri, cl, 'q')}
+    ${mediaBlock(ci, ri, cl, 'a')}
+  </div>
+  <label class="row"><input type="checkbox" data-c="${ci}" data-r="${ri}" data-f="dd"${cl.dd ? ' checked' : ''}> Daily Double</label></div>`;
+}
+function catHTML(c, ci){
+  return `<div class="cat"><input placeholder="Category ${ci+1} name" value="${esc(c.name)}" data-cat="${ci}">
+    <label class="row" style="margin:6px 0 0;font-size:13px"><input type="checkbox" data-cattimer="${ci}"${c.noTimer ? '' : ' checked'}> ⏱ Use timer for this category</label>` +
+    c.clues.map((cl, ri) => clueHTML(ci, ri, cl)).join('') + `</div>`;
+}
+function renderBuilder(){
+  shape();
+  $('f_code').value = game.code;
+  $('f_title').value = game.title;
+  $('f_subtitle').value = game.subtitle;
+  $('f_theme').innerHTML = Object.entries(THEMES).map(([k,v]) => `<option value="${k}"${game.theme===k?' selected':''}>${v.emoji} ${v.label}</option>`).join('');
+  $('f_points').value = game.pointsText;
+  $('f_timer').value = game.timer;
+  $('f_timerMusic').value = game.timerMusic || '';
+  $('f_teams').value = game.teamsText;
+  $('f_deduct').checked = !!game.deduct;
+  $('cats').innerHTML = game.categories.map(catHTML).join('');
+  const f = game.final;
+  $('finalBox').innerHTML = `
+    <div><label>Category</label><input data-fin="category" value="${esc(f.category)}"></div>
+    <div><label>Time limit (seconds)</label><input type="number" min="0" data-fin="time" value="${esc(f.time)}"></div>
+    <div><label>Clue</label><textarea data-fin="clue">${esc(f.clue)}</textarea></div>
+    <div><label>Answer</label><textarea data-fin="answer">${esc(f.answer)}</textarea></div>`;
+  renderBonusBox();
+  saveDraft();
+}
+function bonusEditHTML(k){
+  const b = game.bonus[k];
+  const f = (label, field, type, extra) => `<div><label>${label}</label><input ${/(Start|End)$/.test(field) ? 'type="text" inputmode="decimal" placeholder="45 or 1:30"' : type ? 'type="'+type+'" min="0" step="any"' : ''} data-bon="${k}" data-bf="${field}" value="${esc(b[field])}" ${extra || ''}></div>`;
+  return `<div class="bonusbox"><label class="row" style="margin:0 0 8px;font-size:15px;color:var(--text)"><input type="checkbox" data-bon="${k}" data-bf="on"${b.on ? ' checked' : ''}> ${k === 'sing' ? '🎤 Team sing round' : '💃 Team dance round'}</label>
+    <div class="grid2">
+      ${f('Round title','title')}
+      ${f('Warning message','warn')}
+      ${f('Warning music/video link (YouTube, mp3, mp4)','wMedia')}
+      <div class="row">${f('Warning start (s)','wStart','number','class="num"')}${f('Warning end (s)','wEnd','number','class="num"')}</div>
+      ${f('Points if the audience liked it','low','number','class="num"')}
+      ${f('Points if the audience loved it','high','number','class="num"')}
+    </div>
+    <h4 style="margin:14px 0 4px">${k === 'sing' ? 'Song for each team' : 'Dance video for each team'}</h4>
+    <p class="small" style="margin:0 0 8px">${game.teams.length ? 'Whichever team the game picks gets its own entry below. A team with no link uses the default entry at the bottom.' : 'Add team names at the top of the page to set a different entry for each team. Until then, only the default entry is used.'}</p>
+    ${game.teams.map(tn => teamBonusHTML(k, tn)).join('')}
+    ${teamBonusHTML(k, null)}
+  </div>`;
+}
+/* One song/dance entry: for a named team, or the default (team = null) used when a team has none. */
+function teamBonusHTML(k, team){
+  const b = game.bonus[k], o = team === null ? b : ((b.teams || {})[team] || {});
+  const a = team === null ? '' : ` data-team="${esc(team)}"`;
+  const fld = (label, field, type, extra) => `<div><label>${label}</label><input ${/(Start|End)$/.test(field) ? 'type="text" inputmode="decimal" placeholder="45 or 1:30"' : type ? 'type="'+type+'" min="0" step="any"' : ''} data-bon="${k}"${a} data-bf="${field}" value="${esc(o[field])}" ${extra || ''}></div>`;
+  const sing = k === 'sing';
+  return `<div class="bonusbox" style="background:rgba(255,255,255,.03)"><b>${team === null ? 'Default (used if a team has no link)' : esc(team)}</b>
+    <div class="grid2">
+      ${fld(sing ? 'Song YouTube link' : 'Dance video YouTube link', 'mMedia')}
+      <div class="row">${fld('Start (s)','mStart','number','class="num"')}${fld('End (s)','mEnd','number','class="num"')}</div>
+      <div style="grid-column:1/-1"><label>${sing ? 'Lyrics / words to show the team' : 'Dance instructions (optional)'}</label><textarea data-bon="${k}"${a} data-bf="text">${esc(o.text)}</textarea></div>
+    </div></div>`;
+}
+function renderBonusBox(){ $('bonusBox').innerHTML = ['sing','dance'].map(bonusEditHTML).join(''); }
+
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset;
+  if (d.k) {
+    if (d.k === 'pointsText') return;               // applied on change
+    if (d.k === 'teamsText') {
+      game.teamsText = t.value;
+      game.teams = t.value.split(',').map(s => s.trim()).filter(Boolean).slice(0,6);
+      renderBonusBox();                               // keep the per-team song list in step with the team names
+    } else if (d.k === 'timer') {
+      game.timer = Math.max(0, parseInt(t.value,10) || 0);
+    } else if (d.k === 'deduct') {
+      game.deduct = t.checked;
+    } else {
+      game[d.k] = t.value;
+    }
+  }
+  if (d.cat !== undefined) game.categories[+d.cat].name = t.value;
+  if (d.cattimer !== undefined) game.categories[+d.cattimer].noTimer = !t.checked;
+  if (d.c !== undefined && d.f) {
+    const cl = game.categories[+d.c].clues[+d.r];
+    if (t.type === 'checkbox') cl[d.f] = t.checked;
+    else if (/(Start|End)$/.test(d.f)) cl[d.f] = t.value === '' ? '' : Math.max(0, Number(t.value));
+    else cl[d.f] = t.value;
+  }
+  if (d.bon) {
+    let b = game.bonus[d.bon]; const f = d.bf;
+    if (d.team !== undefined) { b.teams = b.teams || {}; b = b.teams[d.team] = b.teams[d.team] || {}; }
+    if (t.type === 'checkbox') b[f] = t.checked;
+    else if (/(Start|End)$/.test(f)) b[f] = parseTime(t.value);
+    else if (f === 'low' || f === 'high') b[f] = Math.max(0, Number(t.value) || 0);
+    else b[f] = t.value;
+  }
+  if (d.fin) game.final[d.fin] = d.fin === 'time' ? Math.max(0, parseInt(t.value,10) || 0) : t.value;
+  if (d.k === 'theme') applyTheme();
+  saveDraft();
+});
+
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.up) {
+    const f = t.files[0]; if (!f) return;
+    const cl = game.categories[+t.dataset.c].clues[+t.dataset.r];
+    const p = t.dataset.up;
+    cl[p+'Media'] = URL.createObjectURL(f);
+    cl[p+'Type'] = f.type;
+    renderBuilder();
+    setMsg(`Uploaded ${f.name}. Uploads last only for this session; paste a hosted URL to keep it in the JSON.`);
+    return;
+  }
+  if (t.dataset.k === 'pointsText') {
+    game.points = parsePoints(t.value);
+    game.pointsText = game.points.join(', ');
+    renderBuilder();
+  }
+});
+
+function copyJSON(){
+  const txt = JSON.stringify(exportGame(), null, 2);
+  navigator.clipboard.writeText(txt).then(
+    () => setMsg('JSON copied to clipboard.'),
+    () => { $('jsonBox').classList.remove('hidden'); $('jsonOut').value = txt; $('jsonOut').select(); setMsg('Copy is blocked here. The JSON is selected below; press Ctrl/Cmd+C.'); }
+  );
+}
+function loadText(t){
+  try { game = normalize(JSON.parse(t)); renderBuilder(); setMsg('Game loaded.'); }
+  catch(err){ setMsg('That is not valid game JSON.'); }
+}
+$('openFile').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => loadText(r.result);
+  r.readAsText(f);
+  e.target.value = '';
+});
+
+/* ---------- Play ---------- */
+function showTab(name){
+  $('builderView').classList.toggle('hidden', name !== 'builder');
+  $('playView').classList.toggle('hidden', name !== 'play');
+  document.querySelector('header').classList.toggle('hidden', name === 'play');   // clean full-screen board while playing
+  document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+}
+/* preview = true: test buttons visible. preview = false: real game, all test buttons hidden. */
+function startPlay(preview){
+  shape();
+  const hasClue = game.categories.some(c => c.clues.some(x => x.q.trim() || x.a.trim()));
+  if (!hasClue) { setMsg('Add at least one question before playing.'); showTab('builder'); return; }
+  ui = {used:new Set(), scores:game.teams.map(() => 0), current:null, preview:!!preview};
+  assignBonus();
+  $('pPreview').classList.toggle('hidden', !preview);
+  $('testSing').classList.toggle('hidden', !preview || !game.bonus.sing.on);
+  $('testDance').classList.toggle('hidden', !preview || !game.bonus.dance.on);
+  applyTheme();
+  $('pTitle').textContent = (THEMES[game.theme] || THEMES.classic).emoji + ' ' + (game.title || 'Untitled game');
+  $('pSub').textContent = game.subtitle || '';
+  const f = game.final;
+  $('finalBtn').classList.toggle('hidden', !((f.clue||'').trim() || (f.answer||'').trim()));
+  showTab('play');
+  renderBoard();
+  renderScores();
+}
+function renderBoard(){
+  const b = $('board');
+  b.style.setProperty('--cols', game.categories.length);
+  let h = game.categories.map((c,i) => `<div class="catname">${esc(c.name || 'Category ' + (i+1))}</div>`).join('');
+  game.points.forEach((p, ri) => game.categories.forEach((c, ci) => {
+    const k = ci + '-' + ri, used = ui.used.has(k);
+    h += `<button class="cell" data-cell="${k}"${used ? ' disabled' : ''}>${used ? '' : '$' + p}</button>`;
+  }));
+  b.innerHTML = h;
+}
+function renderScores(){
+  const turn = ui.turn || 0;
+  $('scores').innerHTML = game.teams.length
+    ? game.teams.map((t,i) => `<div class="team${i===turn?' on':''}">${i===turn?'🎤 ':''}${esc(t)}<b>$${ui.scores[i] || 0}</b></div>`).join('') +
+      `<div class="turnbar"><span class="small">Now: <b>${esc(game.teams[turn])}</b> · Up next: <b>${esc(game.teams[(turn + 1) % game.teams.length])}</b></span><button class="btn" data-act="nextturn">Next turn</button></div>`
+    : '<span class="small">No teams set. Add team names in the builder to track scores.</span>';
+}
+function resetBoard(){
+  ui = {used:new Set(), scores:game.teams.map(() => 0), current:null, preview:ui.preview};
+  assignBonus();
+  renderBoard(); renderScores();
+}
+$('board').addEventListener('click', e => {
+  const c = e.target.closest('[data-cell]');
+  if (!c || c.disabled || ui.bonusPending) return;
+  const [ci, ri] = c.dataset.cell.split('-').map(Number);
+  openClue(ci, ri);
+});
+
+function openModal(html){
+  $('modalBody').innerHTML = html;
+  $('modal').classList.remove('hidden');
+  wireClips();
+}
+function closeModal(){
+  stopTimer();
+  if (ui.current) ui.used.add(ui.current.key);
+  ui.current = null;
+  ui.bonusActive = false;
+  $('modal').classList.add('hidden');
+  $('modalBody').innerHTML = '';
+  renderBoard(); renderScores();
+  if (checkBonusDue()) return;
+  const total = game.points.length * game.categories.length;
+  if (!ui.lbShown && ui.used.size === total && (!hasFinal() || ui.finalDone)) { ui.lbShown = true; openLeaderboard(); }
+}
+function hasFinal(){ return !!((game.final.clue || '').trim() || (game.final.answer || '').trim()); }
+/* Final round: the host enters each team's points (negative to subtract). */
+function finalAwardHTML(){
+  if (!game.teams.length) return `<button class="btn" data-award="close">Close</button>`;
+  return `<p class="small">Enter the points each team earned or wagered. Use a minus sign to subtract.</p>
+    <div class="row" style="justify-content:center">${game.teams.map((t,i) => `<div><label>${esc(t)}</label><input type="number" step="1" value="0" data-fpts="${i}" style="width:120px"></div>`).join('')}</div>
+    <div class="row" style="justify-content:center;margin-top:10px"><button class="btn primary" data-award="finalapply">Apply points</button></div>`;
+}
+/* Leaderboard: teams sorted by score, highest first. */
+function openLeaderboard(){
+  const medals = ['🥇','🥈','🥉'];
+  const rows = game.teams.map((t,i) => ({t, s: ui.scores[i] || 0})).sort((a,b) => b.s - a.s);
+  const body = rows.length
+    ? rows.map((r,i) => `<div class="lbrow"><span>${medals[i] || (i+1)}</span><span>${esc(r.t)}</span><b>$${r.s}</b></div>`).join('')
+    : '<p class="small">No teams set.</p>';
+  openModal(`<h1 class="lbtitle">🏆 Leaderboard</h1><div class="lb">${body}</div><div class="row" style="justify-content:center;margin-top:16px"><button class="btn primary" id="lbClose">Close</button></div>`);
+}
+function awardHTML(val){
+  if (!game.teams.length) return `<div class="row" style="justify-content:center"><button class="btn" data-award="none">Done</button></div>`;
+  const btns = game.teams.map((t,i) =>
+    `<button class="btn" data-award="${i}" data-pts="${val}">${esc(t)} +$${val}</button>` +
+    (game.deduct ? `<button class="btn" data-award="${i}" data-pts="${-val}">${esc(t)} −$${val}</button>` : '')
+  ).join('');
+  return `<div class="row" style="justify-content:center">${btns}<button class="btn" data-award="none">No one</button></div>`;
+}
+/* The game interrupts on its own: each enabled bonus round fires after a random
+   number of finished clues, and the game (not the players) picks the team. */
+function assignBonus(){
+  const total = game.points.length * game.categories.length;
+  const kinds = ['sing','dance'].filter(k => game.bonus[k].on);
+  const slots = [];
+  for (let n = 2; n < total; n++) slots.push(n);          // never first, never after the last clue
+  for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
+  ui.bonusQueue = [];
+  kinds.forEach(k => { if (slots.length) ui.bonusQueue.push({kind:k, at:slots.pop()}); });
+  ui.picked = new Set(); ui.bonusActive = false;
+}
+function checkBonusDue(){
+  const q = ui.bonusQueue || [];
+  const i = q.findIndex(x => x.at <= ui.used.size);
+  if (i < 0) return false;
+  const [item] = q.splice(i, 1);
+  ui.bonusPending = true;                     // block board clicks until the warning opens
+  setTimeout(() => { ui.bonusPending = false; openBonusWarning(item.kind); }, 500);
+  return true;
+}
+/* Spin through team names, then land on a random one (each team is picked only once until every team has had a turn). */
+function openBonusDraw(kind){
+  if (!game.teams.length) { openBonusRound(kind, -1); return; }
+  ui.picked = ui.picked || new Set();
+  let pool = game.teams.map((t,i) => i).filter(i => !ui.picked.has(i));
+  if (!pool.length) { ui.picked.clear(); pool = game.teams.map((t,i) => i); }
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  ui.picked.add(pick);
+  openModal(`<div class="small">${esc(game.bonus[kind].title)}</div><div class="q">🎲 Picking a team…</div><div class="warnbanner" id="drawName">?</div>`);
+  let n = 0;
+  const iv = setInterval(() => {
+    n++;
+    const el = $('drawName');
+    if (!el) { clearInterval(iv); return; }
+    if (n < 30) { el.textContent = game.teams[n % game.teams.length]; return; }
+    clearInterval(iv);
+    el.textContent = '🎉 ' + game.teams[pick] + ' 🎉';
+    setTimeout(() => openBonusRound(kind, pick), 1500);
+  }, 100);
+}
+function openBonusWarning(kind){
+  const b = game.bonus[kind];
+  ui.bonusType = kind;
+  openModal(`<div class="warnbanner">⚠️ WARNING ⚠️</div>
+    <div class="q">${esc(b.warn)}</div>
+    ${mediaHTML(b, 'w', true)}
+    <div class="row" style="justify-content:center"><button class="btn primary" id="bonusGo">Let's go!</button></div>`);
+}
+function openBonusRound(kind, idx){
+  const b = game.bonus[kind], team = idx >= 0 ? game.teams[idx] : '';
+  ui.bonusActive = true;
+  /* Use this team's own song/video; fall back to the default entry if the team has none. */
+  const own = (b.teams || {})[team] || {};
+  const song = String(own.mMedia || '').trim() ? own : b;
+  const award = idx >= 0
+    ? `<p class="small">Audience vote for ${esc(team)}:</p><div class="row" style="justify-content:center">
+        <button class="btn" data-award="${idx}" data-pts="${b.low}">👏 Audience liked it +$${b.low}</button>
+        <button class="btn primary" data-award="${idx}" data-pts="${b.high}">🔥 Audience loved it +$${b.high}</button>
+        <button class="btn" data-award="none">Not this time</button></div>`
+    : `<div class="row" style="justify-content:center"><button class="btn" data-award="none">Done</button></div>`;
+  openModal(`<div class="small">${game.teams.length ? '🎤 ' + esc(team) + ' performs as a team' : 'Whole team performs'}</div>
+    <div class="q">${esc(b.title)}</div>
+    ${mediaHTML(song, 'm', true)}
+    ${String(song.text || '').trim() ? `<div class="lyrics">${esc(song.text)}</div>` : ''}
+    ${award}`);
+}
+function openClue(ci, ri){
+  const cat = game.categories[ci], cl = cat.clues[ri], val = game.points[ri];
+  ui.current = {key: ci + '-' + ri};
+  openModal(`
+    <div class="small">${esc(cat.name || 'Category ' + (ci+1))} · $${val}${cl.dd ? ' · ⭐ Daily Double' : ''}${game.teams.length ? ' · 🎤 ' + esc(game.teams[ui.turn || 0]) + ' is up' : ''}</div>
+    <div class="q">${esc(cl.q) || '(no question)'}</div>
+    ${mediaHTML(cl, 'q')}
+    <div class="timer hidden" id="timer"></div>
+    <div class="row" id="timerRow" style="justify-content:center"><button class="btn" id="timerBtn"></button></div>
+    <div class="row" style="justify-content:center"><button class="btn primary" id="revealBtn">Reveal answer</button></div>
+    <div id="answer" class="hidden"><div class="a">${esc(cl.a)}</div>${mediaHTML(cl, 'a')}</div>
+    <div id="award" class="hidden">${awardHTML(val)}</div>`);
+  prepTimer(cat.noTimer ? 0 : game.timer);
+}
+function openFinal(){
+  const f = game.final;
+  ui.current = null;
+  openModal(`
+    <div class="small">Final round · ${esc(f.category)}</div>
+    <div class="q">${esc(f.clue) || '(no clue)'}</div>
+    <div class="timer hidden" id="timer"></div>
+    <div class="row" id="timerRow" style="justify-content:center"><button class="btn" id="timerBtn"></button></div>
+    <div class="row" style="justify-content:center"><button class="btn primary" id="revealBtn">Reveal answer</button></div>
+    <div id="answer" class="hidden"><div class="a">${esc(f.answer)}</div></div>
+    <div id="award" class="hidden">${finalAwardHTML()}</div>`);
+  prepTimer(+f.time);
+}
+$('modalBody').addEventListener('click', e => {
+  if (e.target.closest('#lbClose')) { $('modal').classList.add('hidden'); $('modalBody').innerHTML = ''; return; }
+  if (e.target.closest('#bonusGo')) { openBonusDraw(ui.bonusType); return; }
+  if (e.target.closest('#timerBtn')) { startTimer(ui.timerSec); return; }
+  const rv = e.target.closest('#revealBtn');
+  if (rv) {
+    stopTimer();
+    $('timer').classList.add('hidden');
+    $('timerRow').classList.add('hidden');
+    rv.classList.add('hidden');
+    $('answer').classList.remove('hidden');
+    $('award').classList.remove('hidden');
+    return;
+  }
+  const aw = e.target.closest('[data-award]');
+  if (!aw) return;
+  const v = aw.dataset.award;
+  if (v === 'finalapply') {
+    document.querySelectorAll('#modalBody [data-fpts]').forEach(inp => {
+      const i = +inp.dataset.fpts; ui.scores[i] = (ui.scores[i] || 0) + (Number(inp.value) || 0);
+    });
+  }
+  if (v === 'close' || v === 'finalapply') ui.finalDone = true;
+  if ((ui.current || ui.bonusActive) && !isNaN(+v)) ui.scores[+v] = (ui.scores[+v] || 0) + Number(aw.dataset.pts);
+  closeModal();
+});
+
+/* Timer: counts down and stops at zero. It never advances the game or switches teams. */
+function startTimer(sec){
+  stopTimer();
+  const el = $('timer');
+  if (!sec || !el) return;
+  el.classList.remove('hidden');
+  tLeft = sec;
+  const song = String(game.timerMusic || '').trim();
+  if (song) { timerAudio = new Audio(song); timerAudio.loop = true; timerAudio.play().catch(() => {}); }
+  paint();
+  $('timerRow').classList.add('hidden');
+  tTimer = setInterval(() => {
+    tLeft--;
+    if (tLeft <= 0) {
+      tLeft = 0; stopTimer();
+      $('timerRow').classList.remove('hidden');
+      $('timerBtn').textContent = 'Restart timer';
+    }
+    paint();
+  }, 1000);
+  function paint(){ const t = $('timer'); if (t) t.textContent = tLeft > 0 ? tLeft + 's' : "Time's up!"; }
+}
+function stopTimer(){
+  clearInterval(tTimer); tTimer = null;
+  if (timerAudio) { timerAudio.pause(); timerAudio = null; }
+}
+/* The timer waits for a click, so the team can read the question first. */
+function prepTimer(sec){
+  ui.timerSec = sec;
+  const row = $('timerRow');
+  if (!sec) { row.classList.add('hidden'); return; }
+  $('timerBtn').textContent = 'Start ' + sec + 's timer';
+  row.classList.remove('hidden');
+}
+
+/* ---------- Actions and startup ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act],[data-tab]');
+  if (!b) return;
+  if (b.dataset.tab) { if (b.dataset.tab === 'play') startPlay(); else showTab('builder'); return; }
+  switch (b.dataset.act) {
+    case 'addcat': game.categories.push({name:'',clues:[]}); renderBuilder(); break;
+    case 'remcat': if (game.categories.length > 1) game.categories.pop(); renderBuilder(); break;
+    case 'new': game = blank(); renderBuilder(); setMsg('Started a new game.'); break;
+    case 'showjson': $('jsonBox').classList.remove('hidden'); $('jsonOut').value = JSON.stringify(exportGame(), null, 2); break;
+    case 'copy': copyJSON(); break;
+    case 'paste': loadText($('pasteBox').value); break;
+    case 'preview': startPlay(true); break;
+    case 'test': startPlay(false); break;
+    case 'final': openFinal(); break;
+    case 'testbonus': openBonusWarning(b.dataset.kind); break;
+    case 'reset': resetBoard(); break;
+    case 'leaderboard': openLeaderboard(); break;
+    case 'nextturn': if (game.teams.length) { ui.turn = ((ui.turn || 0) + 1) % game.teams.length; renderScores(); } break;
+    case 'tobuilder': showTab('builder'); break;
+  }
+});
+
+try { const s = localStorage.getItem(STORE); if (s) game = normalize(JSON.parse(s)); } catch(e){}
+renderBuilder();
+applyTheme();
+</script>
+</body>
+</html>
